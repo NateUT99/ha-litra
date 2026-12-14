@@ -26,6 +26,7 @@
       },
       "reconfigure": {
         "title": "Change litra-agent address",
+        "description": "An IP address follows the agent if discovery sees it move. A hostname (for example mac-mini.lan) is kept exactly as typed.",
         "data": {
           "host": "Host",
           "port": "Port"

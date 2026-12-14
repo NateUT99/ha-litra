@@ -104,6 +104,10 @@ The agent should then show up under **Settings → Devices & services → Discov
 not, add **Logitech Litra** manually with the Mac's hostname and port `47810`. Check that
 the fingerprint shown matches the `pair` output exactly, then enter the token.
 
+If the Mac's address changes, an entry stored as an IP follows the agent automatically when
+discovery sees it move. To use a hostname instead, open the entry's **Reconfigure** and enter
+it as the Host. A hostname is kept exactly as typed, and discovery never replaces it with an IP.
+
 ## Agent API (v1)
 
 All routes require `Authorization: Bearer <token>`.

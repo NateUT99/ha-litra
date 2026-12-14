@@ -9,6 +9,7 @@ pinned for every connection.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from ipaddress import ip_address
 from typing import Any
 
 import voluptuous as vol
@@ -42,6 +43,15 @@ def _usable_host(discovery_info: ZeroconfServiceInfo) -> str | None:
         if address.version == 4 or not address.is_link_local:
             return str(address)
     return None
+
+
+def _is_ip_literal(host: str) -> bool:
+    """True for an IPv4 or IPv6 address, False for a hostname."""
+    try:
+        ip_address(host.strip("[]"))
+    except ValueError:
+        return False
+    return True
 
 
 class LitraConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -110,7 +120,12 @@ class LitraConfigFlow(ConfigFlow, domain=DOMAIN):
         """Agent discovered on the network."""
         if not (agent_id := discovery_info.properties.get("id")):
             return self.async_abort(reason="invalid_discovery")
-        await self.async_set_unique_id(agent_id)
+        entry = await self.async_set_unique_id(agent_id)
+        if entry is not None and not _is_ip_literal(entry.data[CONF_HOST]):
+            # A hostname is a choice the user made (Reconfigure), and it keeps
+            # working when the agent's address changes, so discovery must not
+            # replace it with an IP. Only the port still follows the agent.
+            self._abort_if_unique_id_configured(updates={CONF_PORT: discovery_info.port})
         if (host := _usable_host(discovery_info)) is None:
             return self.async_abort(reason="no_usable_address")
         # Follow the agent if its address changed; credentials stay valid.
@@ -200,7 +215,11 @@ class LitraConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the agent's address. The pinned fingerprint must still match."""
+        """Change the agent's address. The pinned fingerprint must still match.
+
+        An IP address follows the agent when discovery sees it move; a hostname
+        is kept as typed.
+        """
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:

@@ -131,6 +131,32 @@ async def test_zeroconf_updates_moved_agent(
     assert config_entry.data[CONF_HOST] == "192.0.2.21"
 
 
+async def test_zeroconf_keeps_a_hostname(
+    hass: HomeAssistant, fake_client: FakeClient, config_entry: MockConfigEntry
+) -> None:
+    """A hostname set by the user is not replaced by a discovered IP."""
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, data={**config_entry.data, CONF_HOST: "agent.example.lan"}
+    )
+    moved = ZeroconfServiceInfo(
+        ip_address=ip_address("192.0.2.21"),
+        ip_addresses=[ip_address("192.0.2.21")],
+        hostname=DISCOVERY.hostname,
+        name=DISCOVERY.name,
+        port=47811,
+        type=DISCOVERY.type,
+        properties=DISCOVERY.properties,
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_ZEROCONF}, data=moved
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert config_entry.data[CONF_HOST] == "agent.example.lan"
+    assert config_entry.data[CONF_PORT] == 47811
+
+
 async def test_reauth(
     hass: HomeAssistant, fake_client: FakeClient, config_entry: MockConfigEntry
 ) -> None:
